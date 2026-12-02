@@ -1,15 +1,133 @@
-import os
+"""Revisor de viáticos: los agentes proponen; las reglas y una persona deciden."""
 
-from google.adk.agents.llm_agent import Agent
+import json
+import os
+import re
+
+from google.adk import Agent, Context, Event, Workflow
+from google.genai import types
+
+from . import reglas, tools
 
 MODEL = os.getenv("REVISOR_MODEL", "gemini-flash-latest")
+PATRON_ID = re.compile(r"\bS-\d{3}\b", re.IGNORECASE)
 
-root_agent = Agent(
-    model=MODEL,
-    name="coordinador",
-    description="Coordinador del revisor de solicitudes de viáticos.",
-    instruction=(
-        "Eres el coordinador de un revisor de viáticos de una ONG ficticia. "
-        "Por ahora solo saluda en español y explica en una frase qué harás."
+# temperature 0: proceso de cumplimiento, no creativo. Reintentos con backoff ante cuota (429) o saturación (503).
+CONFIG_MODELO = types.GenerateContentConfig(
+    temperature=0,
+    http_options=types.HttpOptions(
+        retry_options=types.HttpRetryOptions(
+            attempts=6, initial_delay=5, max_delay=60, exp_base=2, http_status_codes=[429, 503]
+        ),
     ),
+)
+
+
+def _texto(node_input) -> str:
+    if isinstance(node_input, types.Content):
+        return " ".join(p.text for p in node_input.parts or [] if p.text)
+    return str(node_input or "")
+
+
+def _extraer_solicitud(texto: str) -> dict | None:
+    inicio, fin = texto.find("{"), texto.rfind("}")
+    if inicio != -1 and fin > inicio:
+        try:
+            datos = json.loads(texto[inicio : fin + 1])
+            if isinstance(datos, dict) and datos.get("id"):
+                datos["id"] = str(datos["id"]).strip().upper()
+                return datos
+        except json.JSONDecodeError:
+            pass
+    coincidencia = PATRON_ID.search(texto)
+    return reglas.buscar_solicitud(coincidencia.group(0)) if coincidencia else None
+
+
+def recibir_solicitud(ctx: Context, node_input):
+    """Coordinador: identifica la solicitud y la deja en el estado. No usa LLM."""
+    solicitud = _extraer_solicitud(_texto(node_input))
+    ctx.state["resultados"] = {}
+    ctx.state["decision"] = {}
+    if solicitud is None:
+        return Event(
+            route="no_encontrada",
+            message="No encontré una solicitud válida. Envía un ID (por ejemplo S-001) o la solicitud en JSON.",
+        )
+    ctx.state["solicitud"] = solicitud
+    ctx.state["solicitud_id"] = solicitud["id"]
+    return Event(route="revisar", output=f"Revisar la solicitud {solicitud['id']}.")
+
+
+def decidir(ctx: Context, node_input):
+    """Decisión final calculada en código a partir de lo que devolvieron las herramientas."""
+    resultados = ctx.state.get("resultados") or {}
+    decision = reglas.decidir(resultados)
+    solicitud = ctx.state.get("solicitud") or {}
+    resumen = {
+        "solicitud_id": solicitud.get("id"),
+        "colaborador": solicitud.get("colaborador"),
+        **decision,
+        **reglas.calcular_total(solicitud),
+    }
+    ctx.state["decision"] = resumen
+    ctx.state["resumen"] = json.dumps(resumen, ensure_ascii=False)
+    return Event(output=resumen)
+
+
+validador = Agent(
+    name="validador",
+    model=MODEL,
+    generate_content_config=CONFIG_MODELO,
+    description="Valida campos, corte y tope de una solicitud de viáticos.",
+    instruction=(
+        "Eres el validador de solicitudes de viáticos. La solicitud en revisión es {solicitud_id}. "
+        "Llama SIEMPRE a validar_campos, validar_corte y validar_tope con ese ID. "
+        "Después resume en una línea por herramienta lo que devolvió. No calcules ni inventes cifras; "
+        "no decides si se aprueba."
+    ),
+    tools=[tools.validar_campos, tools.validar_corte, tools.validar_tope],
+)
+
+riesgo = Agent(
+    name="riesgo",
+    model=MODEL,
+    generate_content_config=CONFIG_MODELO,
+    description="Detecta duplicados y montos que requieren confirmación humana.",
+    instruction=(
+        "Eres el analista de riesgo de solicitudes de viáticos. La solicitud en revisión es {solicitud_id}. "
+        "Llama SIEMPRE a detectar_duplicado y marcar_monto_alto con ese ID. "
+        "Después resume en una línea por herramienta lo que devolvió. No calcules ni inventes cifras; "
+        "no decides si se aprueba."
+    ),
+    tools=[tools.detectar_duplicado, tools.marcar_monto_alto],
+)
+
+redactor = Agent(
+    name="redactor",
+    model=MODEL,
+    generate_content_config=CONFIG_MODELO,
+    description="Explica la decisión final en español claro.",
+    instruction=(
+        "Eres el redactor. La decisión ya fue tomada por las reglas; tu trabajo es explicarla al "
+        "colaborador en español claro y breve (máximo 5 líneas).\n"
+        "Datos oficiales (JSON): {resumen}\n"
+        "Empieza con 'Decisión: <decision>' usando exactamente el valor del campo decision. "
+        "Usa solo las cifras y motivos de los datos oficiales; no inventes ni recalcules nada. "
+        "Si la decisión es requiere_confirmacion, indica que una persona responsable debe confirmarla."
+    ),
+)
+
+
+def sin_solicitud(node_input):
+    return None
+
+
+root_agent = Workflow(
+    name="coordinador",
+    description="Coordina la revisión de solicitudes de viáticos (datos ficticios).",
+    edges=[
+        ("START", recibir_solicitud),
+        (recibir_solicitud, {"revisar": validador, "no_encontrada": sin_solicitud}),
+        (validador, riesgo, decidir, redactor),
+    ],
 )
