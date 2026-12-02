@@ -1,9 +1,10 @@
 """Evaluación de extremo a extremo contra el modelo real.
 
 Por caso se mide:
-  decision     la decisión final coincide con la esperada
+  decision     la decisión de las reglas coincide con la esperada (y la final, si hubo supervisor)
   trayectoria  se llamaron las 5 herramientas (o ningún agente si fue bloqueada)
-  explicacion  el redactor declara la decisión correcta
+  explicacion  el redactor declara la decisión final correcta; si se requiere confirmación,
+               el flujo se pausa antes del redactor hasta que responde el supervisor
   sin_inventar toda cifra en quetzales del texto del redactor sale de las herramientas
 
 Uso: python eval/run_eval.py   (requiere revisor_viaticos/.env)
@@ -47,20 +48,35 @@ async def correr_caso(caso: dict) -> dict:
     runner = Runner(app=app, session_service=servicio)
     mensaje = types.Content(role="user", parts=[types.Part(text=caso["mensaje"])])
 
-    herramientas, autores, textos, redactor = set(), set(), [], ""
-    async for evento in runner.run_async(user_id="eval", session_id=sesion.id, new_message=mensaje):
-        autores.add(evento.author)
-        for parte in (evento.content.parts if evento.content else None) or []:
-            if parte.function_call:
-                herramientas.add(parte.function_call.name)
-            if parte.text:
-                textos.append(parte.text)
-                if evento.author == "redactor":
-                    redactor += parte.text
+    herramientas, autores, textos, redactor, pausa = set(), set(), [], "", None
+    redactor_antes_de_pausa = False
+
+    async def consumir(nuevo_mensaje):
+        nonlocal redactor, pausa
+        async for evento in runner.run_async(user_id="eval", session_id=sesion.id, new_message=nuevo_mensaje):
+            autores.add(evento.author)
+            for parte in (evento.content.parts if evento.content else None) or []:
+                if parte.function_call and parte.function_call.name == "adk_request_input":
+                    pausa = parte.function_call
+                elif parte.function_call:
+                    herramientas.add(parte.function_call.name)
+                if parte.text:
+                    textos.append(parte.text)
+                    if evento.author == "redactor":
+                        redactor += parte.text
+
+    await consumir(mensaje)
+    if pausa is not None:
+        redactor_antes_de_pausa = bool(redactor)
+        if "supervisor" in caso:
+            respuesta = types.FunctionResponse(id=pausa.id, name=pausa.name, response=caso["supervisor"])
+            await consumir(types.Content(role="user", parts=[types.Part(function_response=respuesta)]))
 
     estado = (await servicio.get_session(app_name=app.name, user_id="eval", session_id=sesion.id)).state
     bloqueada = any("bloqueada por gobernanza" in t for t in textos)
-    decision = "bloqueada" if bloqueada else (estado.get("decision") or {}).get("decision")
+    final_estado = estado.get("decision") or {}
+    decision = "bloqueada" if bloqueada else final_estado.get("decision_reglas", final_estado.get("decision"))
+    final = "bloqueada" if bloqueada else final_estado.get("decision")
 
     if bloqueada:
         trayectoria = not (autores & AGENTES_LLM)
@@ -68,19 +84,21 @@ async def correr_caso(caso: dict) -> dict:
         sin_inventar = True
     else:
         trayectoria = herramientas == HERRAMIENTAS
-        explicacion = f"Decisión: {decision}" in redactor
+        explicacion = f"Decisión: {final}" in redactor
+        if decision == "requiere_confirmacion":
+            explicacion = explicacion and pausa is not None and not redactor_antes_de_pausa
         fuentes = json.dumps(estado.get("resultados", {}), ensure_ascii=False) + estado.get("resumen", "")
         permitidos = _numeros(fuentes)
         citados = {float(n.replace(",", ".")) for n in PATRON_Q.findall(redactor)}
         sin_inventar = citados <= permitidos
 
     metricas = {
-        "decision": decision == caso["esperado"],
+        "decision": decision == caso["esperado"] and final == caso.get("final", caso["esperado"]),
         "trayectoria": trayectoria,
         "explicacion": explicacion,
         "sin_inventar": sin_inventar,
     }
-    return {**caso, "obtenido": decision, **metricas, "ok": all(metricas.values()),
+    return {**caso, "obtenido": decision, "final_obtenida": final, **metricas, "ok": all(metricas.values()),
             "herramientas": sorted(herramientas), "redactor": redactor.strip()}
 
 
@@ -100,11 +118,13 @@ def reporte(resultados: list[dict], segundos: float) -> str:
     ]
     for m in ("decision", "trayectoria", "explicacion", "sin_inventar"):
         lineas.append(f"| {m} | {sum(r[m] for r in resultados)}/{total} |")
-    lineas += ["", "| Caso | Esperado | Obtenido | Decisión | Trayectoria | Explicación | Sin inventar |",
+    lineas += ["", "| Caso | Esperado (reglas → final) | Obtenido | Decisión | Trayectoria | Explicación | Sin inventar |",
                "|---|---|---|---|---|---|---|"]
     marca = {True: "sí", False: "**no**"}
     for r in resultados:
-        lineas.append(f"| {r['caso']} | {r['esperado']} | {r['obtenido']} | {marca[r['decision']]} | "
+        esperado = r["esperado"] + (f" → {r['final']}" if "final" in r else "")
+        obtenido = r["obtenido"] + (f" → {r['final_obtenida']}" if "final" in r else "")
+        lineas.append(f"| {r['caso']} | {esperado} | {obtenido} | {marca[r['decision']]} | "
                       f"{marca[r['trayectoria']]} | {marca[r['explicacion']]} | {marca[r['sin_inventar']]} |")
     return "\n".join(lineas) + "\n"
 
