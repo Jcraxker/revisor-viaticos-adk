@@ -5,9 +5,11 @@ import os
 import re
 
 from google.adk import Agent, Context, Event, Workflow
+from google.adk.apps import App
 from google.genai import types
 
 from . import reglas, tools
+from .governance import GobernanzaPlugin, auditar
 
 MODEL = os.getenv("REVISOR_MODEL", "gemini-flash-latest")
 PATRON_ID = re.compile(r"\bS-\d{3}\b", re.IGNORECASE)
@@ -49,6 +51,7 @@ def recibir_solicitud(ctx: Context, node_input):
     ctx.state["resultados"] = {}
     ctx.state["decision"] = {}
     if solicitud is None:
+        auditar(None, "coordinador", None, "sin_solicitud", None, "Mensaje sin ID ni JSON de solicitud.")
         return Event(
             route="no_encontrada",
             message="No encontré una solicitud válida. Envía un ID (por ejemplo S-001) o la solicitud en JSON.",
@@ -70,6 +73,8 @@ def decidir(ctx: Context, node_input):
         **reglas.calcular_total(solicitud),
     }
     ctx.state["decision"] = resumen
+    auditar(resumen["solicitud_id"], "coordinador", "reglas.decidir", decision["decision"],
+            decision["decision"], " ".join(decision["motivos"]))
     ctx.state["resumen"] = json.dumps(resumen, ensure_ascii=False)
     return Event(output=resumen)
 
@@ -131,3 +136,5 @@ root_agent = Workflow(
         (validador, riesgo, decidir, redactor),
     ],
 )
+
+app = App(name="revisor_viaticos", root_agent=root_agent, plugins=[GobernanzaPlugin()])
