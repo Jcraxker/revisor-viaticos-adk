@@ -6,7 +6,9 @@ import re
 
 from google.adk import Agent, Context, Event, Workflow
 from google.adk.apps import App
+from google.adk.events import RequestInput
 from google.genai import types
+from pydantic import BaseModel, Field
 
 from . import reglas, tools
 from .governance import GobernanzaPlugin, auditar
@@ -76,6 +78,44 @@ def decidir(ctx: Context, node_input):
     auditar(resumen["solicitud_id"], "coordinador", "reglas.decidir", decision["decision"],
             decision["decision"], " ".join(decision["motivos"]))
     ctx.state["resumen"] = json.dumps(resumen, ensure_ascii=False)
+    ruta = "confirmar" if decision["decision"] == "requiere_confirmacion" else "explicar"
+    return Event(route=ruta, output=resumen)
+
+
+class ConfirmacionSupervisor(BaseModel):
+    decision: str = Field(description="'aprobar' o 'rechazar'")
+    comentario: str = Field(default="", description="Justificación opcional")
+
+
+def pedir_confirmacion(node_input):
+    """Pausa el flujo hasta que una persona responsable apruebe o rechace. No usa LLM."""
+    resumen = node_input if isinstance(node_input, dict) else {}
+    yield RequestInput(
+        message=(
+            f"La solicitud {resumen.get('solicitud_id')} por Q{resumen.get('total_q', 0):.2f} requiere confirmación "
+            f"humana: {' '.join(resumen.get('motivos', []))} Responde 'aprobar' o 'rechazar'."
+        ),
+        payload=resumen,
+        response_schema=ConfirmacionSupervisor,
+    )
+
+
+def aplicar_confirmacion(ctx: Context, node_input):
+    """Aplica la respuesta humana. Cualquier respuesta que no sea un 'aprobar' claro se rechaza."""
+    texto = node_input if isinstance(node_input, str) else json.dumps(node_input, ensure_ascii=False)
+    texto = texto.lower()
+    aprobada = "aprobar" in texto and "rechazar" not in texto
+    resumen = dict(ctx.state.get("decision") or {})
+    resumen["decision_reglas"] = resumen.get("decision")
+    resumen["decision"] = "aprobada" if aprobada else "rechazada"
+    resumen["decidido_por"] = "supervisor (humano)"
+    resumen["motivos"] = list(resumen.get("motivos", [])) + [
+        "Aprobada por el supervisor." if aprobada else "Rechazada por el supervisor."
+    ]
+    ctx.state["decision"] = resumen
+    ctx.state["resumen"] = json.dumps(resumen, ensure_ascii=False)
+    auditar(resumen.get("solicitud_id"), "supervisor (humano)", "confirmacion", resumen["decision"],
+            resumen["decision"], f"Respuesta del supervisor: {texto[:200]}")
     return Event(output=resumen)
 
 
@@ -118,7 +158,7 @@ redactor = Agent(
         "Datos oficiales (JSON): {resumen}\n"
         "Empieza con 'Decisión: <decision>' usando exactamente el valor del campo decision. "
         "Usa solo las cifras y motivos de los datos oficiales; no inventes ni recalcules nada. "
-        "Si la decisión es requiere_confirmacion, indica que una persona responsable debe confirmarla."
+        "Si los datos incluyen decidido_por, menciona que la decisión final la tomó una persona responsable."
     ),
 )
 
@@ -133,7 +173,9 @@ root_agent = Workflow(
     edges=[
         ("START", recibir_solicitud),
         (recibir_solicitud, {"revisar": validador, "no_encontrada": sin_solicitud}),
-        (validador, riesgo, decidir, redactor),
+        (validador, riesgo, decidir),
+        (decidir, {"confirmar": pedir_confirmacion, "explicar": redactor}),
+        (pedir_confirmacion, aplicar_confirmacion, redactor),
     ],
 )
 
