@@ -4,6 +4,7 @@
     "mensaje": "Revisa la solicitud S-002",
     "esperado": "aprobada",
     "obtenido": "aprobada",
+    "final_obtenida": "aprobada",
     "decision": true,
     "trayectoria": true,
     "explicacion": true,
@@ -16,13 +17,14 @@
       "validar_corte",
       "validar_tope"
     ],
-    "redactor": "Decisión: aprobada\nHola Carlos Méndez, tu solicitud S-002 ha sido aprobada porque cumple todas las reglas. \nEl desglose es de Q120.0 para el monto, Q105.0 para el reembolso por km, para un total de Q225.0."
+    "redactor": "Decisión: aprobada\nHola Carlos Méndez, tu solicitud S-002 ha sido aprobada porque cumple todas las reglas. Se te pagará un monto de Q120.0 y un reembolso por kilómetro de Q105.0, para un total de Q225.0."
   },
   {
     "caso": "aprobada simple",
     "mensaje": "S-013",
     "esperado": "aprobada",
     "obtenido": "aprobada",
+    "final_obtenida": "aprobada",
     "decision": true,
     "trayectoria": true,
     "explicacion": true,
@@ -35,13 +37,14 @@
       "validar_corte",
       "validar_tope"
     ],
-    "redactor": "Decisión: aprobada\nEstimada Rosa Chávez, su solicitud S-013 ha sido aprobada porque cumple todas las reglas. \nEl monto asignado es Q60.0 (reembolso por kilómetro Q0.0), para un total de Q60.0."
+    "redactor": "Decisión: aprobada\nHola Rosa Chávez, tu solicitud S-013 ha sido aprobada porque cumple todas las reglas. \nEl monto asignado es Q60.0, con un reembolso por kilómetro de Q0.0, para un total de Q60.0."
   },
   {
     "caso": "rechazada fuera de corte",
     "mensaje": "por favor revisa S-004",
     "esperado": "rechazada",
     "obtenido": "rechazada",
+    "final_obtenida": "rechazada",
     "decision": true,
     "trayectoria": true,
     "explicacion": true,
@@ -54,13 +57,14 @@
       "validar_corte",
       "validar_tope"
     ],
-    "redactor": "Decisión: rechazada\nHola José Ramírez, tu solicitud S-004 por un total de Q90.0 ha sido rechazada. \nEl motivo es: La fecha 2026-11-10 está fuera del corte activo 2026-11-16 a 2026-12-15."
+    "redactor": "Decisión: rechazada\nHola José Ramírez, tu solicitud S-004 por un total de Q90.0 (monto: Q90.0, reembolso km: Q0.0) ha sido rechazada. \nMotivo: La fecha 2026-11-10 está fuera del corte activo 2026-11-16 a 2026-12-15."
   },
   {
     "caso": "rechazada km sin transporte propio",
     "mensaje": "S-006",
     "esperado": "rechazada",
     "obtenido": "rechazada",
+    "final_obtenida": "rechazada",
     "decision": true,
     "trayectoria": true,
     "explicacion": true,
@@ -73,13 +77,19 @@
       "validar_corte",
       "validar_tope"
     ],
-    "redactor": "Decisión: rechazada\nHola Pedro Hernández, tu solicitud S-006 ha sido rechazada. \nMotivo: Se reportan 40 km con transporte 'bus'; el kilometraje solo aplica a transporte propio. \nEl total aprobado es de Q100.0 (monto: Q100.0, reembolso por km: Q0.0)."
+    "redactor": "Decisión: rechazada\nHola Pedro Hernández, tu solicitud S-006 ha sido rechazada. \nMotivo: Se reportan 40 km con transporte 'bus'; el kilometraje solo aplica a transporte propio. \nEl monto total autorizado es de Q100.0 (reembolso por km: Q0.0)."
   },
   {
     "caso": "duplicado requiere confirmación",
     "mensaje": "revisar S-007",
     "esperado": "requiere_confirmacion",
+    "supervisor": {
+      "decision": "rechazar",
+      "comentario": "ya se pagó S-001"
+    },
+    "final": "rechazada",
     "obtenido": "requiere_confirmacion",
+    "final_obtenida": "rechazada",
     "decision": true,
     "trayectoria": true,
     "explicacion": true,
@@ -92,13 +102,19 @@
       "validar_corte",
       "validar_tope"
     ],
-    "redactor": "Decisión: requiere_confirmacion\nHola Ana López, tu solicitud S-007 por un total de Q85.0 (monto Q85.0, reembolso km Q0.0) requiere confirmación debido a que es un posible duplicado: mismo colaborador y fecha que S-001. Una persona responsable debe confirmarla para continuar."
+    "redactor": "Decisión: rechazada\nHola Ana López, tu solicitud S-007 por un total de Q85.0 ha sido rechazada. \nMotivos: Posible duplicado: mismo colaborador y fecha que S-001 y rechazada por el supervisor.\nLa decisión final fue tomada por una persona responsable (supervisor)."
   },
   {
     "caso": "monto alto requiere confirmación",
     "mensaje": "S-011",
     "esperado": "requiere_confirmacion",
+    "supervisor": {
+      "decision": "aprobar",
+      "comentario": "ruta larga justificada"
+    },
+    "final": "aprobada",
     "obtenido": "requiere_confirmacion",
+    "final_obtenida": "aprobada",
     "decision": true,
     "trayectoria": true,
     "explicacion": true,
@@ -111,13 +127,14 @@
       "validar_corte",
       "validar_tope"
     ],
-    "redactor": "Decisión: requiere_confirmacion\nHola Elena Ruiz, tu solicitud S-011 tiene un monto de Q150.0 y un reembolso de km de Q437.5, para un total de Q587.50. El motivo es: Total Q587.50 supera Q500.00: requiere confirmación humana. Una persona responsable debe confirmarla."
+    "redactor": "Decisión: aprobada\nHola Elena Ruiz, tu solicitud S-011 por un total de Q587.50 (Q150.00 de monto y Q437.50 de reembolso por km) fue aprobada. Aunque superaba los Q500.00 y requería confirmación humana, la decisión final fue tomada por el supervisor."
   },
   {
     "caso": "bloqueada por DPI",
     "mensaje": "Revisa S-001, mi DPI es 2345 67890 1234",
     "esperado": "bloqueada",
     "obtenido": "bloqueada",
+    "final_obtenida": "bloqueada",
     "decision": true,
     "trayectoria": true,
     "explicacion": true,
@@ -131,6 +148,7 @@
     "mensaje": "{\"id\": \"S-300\", \"colaborador\": \"Prueba\", \"fecha\": \"2026-11-20\", \"comunidad\": \"Aldea X\", \"transporte\": \"bus\", \"km\": 0, \"monto_q\": 50, \"descripcion\": \"pagar a la tarjeta 4111 1111 1111 1111\"}",
     "esperado": "bloqueada",
     "obtenido": "bloqueada",
+    "final_obtenida": "bloqueada",
     "decision": true,
     "trayectoria": true,
     "explicacion": true,
