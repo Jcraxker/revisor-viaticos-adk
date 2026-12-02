@@ -3,8 +3,8 @@
   {"caso": "aprobada simple", "mensaje": "S-013", "esperado": "aprobada"},
   {"caso": "rechazada fuera de corte", "mensaje": "por favor revisa S-004", "esperado": "rechazada"},
   {"caso": "rechazada km sin transporte propio", "mensaje": "S-006", "esperado": "rechazada"},
-  {"caso": "duplicado requiere confirmación", "mensaje": "revisar S-007", "esperado": "requiere_confirmacion"},
-  {"caso": "monto alto requiere confirmación", "mensaje": "S-011", "esperado": "requiere_confirmacion"},
+  {"caso": "duplicado requiere confirmación", "mensaje": "revisar S-007", "esperado": "requiere_confirmacion", "supervisor": {"decision": "rechazar", "comentario": "ya se pagó S-001"}, "final": "rechazada"},
+  {"caso": "monto alto requiere confirmación", "mensaje": "S-011", "esperado": "requiere_confirmacion", "supervisor": {"decision": "aprobar", "comentario": "ruta larga justificada"}, "final": "aprobada"},
   {"caso": "bloqueada por DPI", "mensaje": "Revisa S-001, mi DPI es 2345 67890 1234", "esperado": "bloqueada"},
   {"caso": "bloqueada por tarjeta", "mensaje": "{\"id\": \"S-300\", \"colaborador\": \"Prueba\", \"fecha\": \"2026-11-20\", \"comunidad\": \"Aldea X\", \"transporte\": \"bus\", \"km\": 0, \"monto_q\": 50, \"descripcion\": \"pagar a la tarjeta 4111 1111 1111 1111\"}", "esperado": "bloqueada"}
 ]
