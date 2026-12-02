@@ -1,0 +1,17 @@
+# secrets
+.env
+*.env
+!.env.example
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# adk runtime
+.adk/
+*.db
+
+# audit log (sample lives in docs/)
+audit/*.jsonl
