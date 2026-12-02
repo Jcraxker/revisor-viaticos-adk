@@ -1,0 +1,17 @@
+[
+  {"id": "S-001", "colaborador": "Ana López", "fecha": "2026-11-18", "comunidad": "Aldea El Mirador", "transporte": "bus", "km": 0, "monto_q": 85, "descripcion": "Visita de seguimiento a familias"},
+  {"id": "S-002", "colaborador": "Carlos Méndez", "fecha": "2026-11-20", "comunidad": "Caserío Los Pinos", "transporte": "propio", "km": 60, "monto_q": 120, "descripcion": "Taller de nutrición comunitaria"},
+  {"id": "S-003", "colaborador": "María Pérez", "fecha": "2026-11-25", "comunidad": "Aldea San Isidro", "transporte": "moto", "km": 0, "monto_q": 150, "descripcion": "Jornada de vacunación"},
+  {"id": "S-004", "colaborador": "José Ramírez", "fecha": "2026-11-10", "comunidad": "Aldea La Esperanza", "transporte": "bus", "km": 0, "monto_q": 90, "descripcion": "Entrega de materiales escolares"},
+  {"id": "S-005", "colaborador": "Lucía García", "fecha": "2026-11-27", "comunidad": "Caserío Agua Clara", "transporte": "bus", "km": 0, "monto_q": 210, "descripcion": "Capacitación a comadronas"},
+  {"id": "S-006", "colaborador": "Pedro Hernández", "fecha": "2026-11-28", "comunidad": "Aldea Los Cerros", "transporte": "bus", "km": 40, "monto_q": 100, "descripcion": "Censo de hogares"},
+  {"id": "S-007", "colaborador": "Ana López", "fecha": "2026-11-18", "comunidad": "Aldea El Mirador", "transporte": "bus", "km": 0, "monto_q": 85, "descripcion": "Visita de seguimiento a familias"},
+  {"id": "S-008", "colaborador": "Sofía Castillo", "fecha": "2026-12-01", "comunidad": "Aldea Río Hondo", "transporte": "propio", "km": 280, "monto_q": 140, "descripcion": "Supervisión de proyectos de agua"},
+  {"id": "S-009", "colaborador": "", "fecha": "2026-11-29", "comunidad": "Aldea El Mirador", "transporte": "bus", "km": 0, "monto_q": 70, "descripcion": "Reunión con comité local"},
+  {"id": "S-010", "colaborador": "Diego Morales", "fecha": "2026-11-26", "comunidad": "Caserío Las Flores", "transporte": "moto", "km": 0, "monto_q": -20, "descripcion": "Visita domiciliaria"},
+  {"id": "S-011", "colaborador": "Elena Ruiz", "fecha": "2026-12-03", "comunidad": "Aldea Santa Rita", "transporte": "propio", "km": 250, "monto_q": 150, "descripcion": "Evaluación de huertos familiares"},
+  {"id": "S-012", "colaborador": "Marco Juárez", "fecha": "2026-12-20", "comunidad": "Aldea La Esperanza", "transporte": "bus", "km": 0, "monto_q": 80, "descripcion": "Entrega de víveres"},
+  {"id": "S-013", "colaborador": "Rosa Chávez", "fecha": "2026-11-30", "comunidad": "Caserío Agua Clara", "transporte": "moto", "km": 0, "monto_q": 60, "descripcion": "Charla de salud preventiva"},
+  {"id": "S-014", "colaborador": "Carlos Méndez", "fecha": "2026-11-22", "comunidad": "Aldea San Isidro", "transporte": "propio", "km": 30, "monto_q": 95, "descripcion": "Seguimiento a grupo de mujeres"},
+  {"id": "S-015", "colaborador": "Lucía García", "fecha": "2026-11-27", "comunidad": "Caserío Agua Clara", "transporte": "bus", "km": 0, "monto_q": 210, "descripcion": "Capacitación a comadronas"}
+]
